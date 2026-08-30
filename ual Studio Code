@@ -1,0 +1,211 @@
+warning: in the working copy of 'src/components/Objects/ArtworkFrame.jsx', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/src/components/Objects/ArtworkFrame.jsx b/src/components/Objects/ArtworkFrame.jsx[m
+[1mindex 204434c..b19c5aa 100644[m
+[1m--- a/src/components/Objects/ArtworkFrame.jsx[m
+[1m+++ b/src/components/Objects/ArtworkFrame.jsx[m
+[36m@@ -7,143 +7,514 @@[m [mimport { useScrollStore } from '../../lib/scrollStore';[m
+ /**[m
+  * ArtworkFrame[m
+  * ------------[m
+[31m- * A framed work on a wall — used by the Painted Wing, the Sculpture Court's[m
+[31m- * wall pieces, the Photography Hall, Works on Paper and the finale.[m
+[32m+[m[32m * A museum-style framed artwork.[m
+  *[m
+[31m- * It now hangs real pieces from the Zigguratss catalogue (see[m
+[31m- * artworksConfig.js) rather than the old "Image coming soon" cards. Each one[m
+[31m- * gets a proper museum treatment: a mid-tone frame, an ivory mount board[m
+[31m- * around the image, and a wall plaque carrying the real title, artist and[m
+[31m- * medium.[m
+[32m+[m[32m * The artwork fits inside the maximum width/height supplied by the room[m
+[32m+[m[32m * layout while preserving its original aspect ratio.[m
+  *[m
+[31m- * Sizing is authored by *height* only — width comes from the source image's[m
+[31m- * aspect ratio, so a landscape photograph and a tall drawing both hang[m
+[31m- * correctly without anyone hand-tuning two numbers per piece.[m
+[31m- *[m
+[31m- * depthFactor controls how strongly this object parallaxes relative to[m
+[31m- * scroll progress — foreground pieces should use a higher value than[m
+[31m- * background pieces to sell the sense of scale/depth.[m
+[32m+[m[32m * The actual artwork size changes according to its aspect ratio, but the[m
+[32m+[m[32m * frame, mount and plaque all scale with it.[m
+  */[m
+[32m+[m
+ export default function ArtworkFrame({[m
+   artwork,[m
+   position = [0, 1.5, 0],[m
+   rotation = [0, 0, 0],[m
+[32m+[m
+[32m+[m[32m  // Fallback preferred height.[m
+   height = 1.35,[m
+[32m+[m
+[32m+[m[32m  // Bounding box supplied by frameSizing.js / GalleryScene.[m
+[32m+[m[32m  maxWidth,[m
+[32m+[m[32m  maxHeight,[m
+[32m+[m
+   depthFactor = 0.15,[m
+   frameColor = '#4b443b',[m
+   mountColor = '#efe9dc',[m
+   onPointerEnter,[m
+ }) {[m
+   const groupRef = useRef();[m
+[32m+[m
+   const progress = useScrollStore((s) => s.progress);[m
+[31m-  const basePos = useMemo(() => new THREE.Vector3(...position), [position]);[m
+[32m+[m
+[32m+[m[32m  const basePos = useMemo([m
+[32m+[m[32m    () => new THREE.Vector3(...position),[m
+[32m+[m[32m    [position][m
+[32m+[m[32m  );[m
+ [m
+   const texture = useTexture(artwork.src);[m
+[32m+[m
+   texture.colorSpace = THREE.SRGBColorSpace;[m
+   texture.anisotropy = 16;[m
+ [m
+[32m+[m[32m  /**[m
+[32m+[m[32m   * Get the real image aspect ratio.[m
+[32m+[m[32m   */[m
+   const textureAspect = useMemo(() => {[m
+     const image = texture.image;[m
+[31m-    const width = image?.naturalWidth || image?.videoWidth || image?.width;[m
+[31m-    const height = image?.naturalHeight || image?.videoHeight || image?.height;[m
+[31m-    return width && height ? width / height : artwork.aspect;[m
+[32m+[m
+[32m+[m[32m    const imageWidth =[m
+[32m+[m[32m      image?.naturalWidth ||[m
+[32m+[m[32m      image?.videoWidth ||[m
+[32m+[m[32m      image?.width;[m
+[32m+[m
+[32m+[m[32m    const imageHeight =[m
+[32m+[m[32m      image?.naturalHeight ||[m
+[32m+[m[32m      image?.videoHeight ||[m
+[32m+[m[32m      image?.height;[m
+[32m+[m
+[32m+[m[32m    return imageWidth && imageHeight[m
+[32m+[m[32m      ? imageWidth / imageHeight[m
+[32m+[m[32m      : artwork.aspect || 1;[m
+   }, [texture.image, artwork.aspect]);[m
+ [m
+[31m-  // Wall plaque: title, artist, medium — the same information the piece[m
+[31m-  // carries on its catalogue page.[m
+[32m+[m[32m  /**[m
+[32m+[m[32m   * ------------------------------------------------------------[m
+[32m+[m[32m   * ARTWORK SIZE[m
+[32m+[m[32m   * ------------------------------------------------------------[m
+[32m+[m[32m   *[m
+[32m+[m[32m   * The image fills as much of its allowed wall slot as possible.[m
+[32m+[m[32m   *[m
+[32m+[m[32m   * Example:[m
+[32m+[m[32m   *[m
+[32m+[m[32m   * Portrait:[m
+[32m+[m[32m   *   limited mainly by height[m
+[32m+[m[32m   *[m
+[32m+[m[32m   * Landscape:[m
+[32m+[m[32m   *   limited mainly by width[m
+[32m+[m[32m   *[m
+[32m+[m[32m   * Square:[m
+[32m+[m[32m   *   naturally fills both dimensions more evenly.[m
+[32m+[m[32m   */[m
+[32m+[m
+[32m+[m[32m  const safeAspect =[m
+[32m+[m[32m    Number.isFinite(textureAspect) && textureAspect > 0[m
+[32m+[m[32m      ? textureAspect[m
+[32m+[m[32m      : 1;[m
+[32m+[m
+[32m+[m[32m  const safeMaxHeight =[m
+[32m+[m[32m    Number.isFinite(maxHeight)[m
+[32m+[m[32m      ? maxHeight[m
+[32m+[m[32m      : height;[m
+[32m+[m
+[32m+[m[32m  const safeMaxWidth =[m
+[32m+[m[32m    Number.isFinite(maxWidth)[m
+[32m+[m[32m      ? maxWidth[m
+[32m+[m[32m      : safeMaxHeight * safeAspect;[m
+[32m+[m
+[32m+[m[32m  let w = safeMaxWidth;[m
+[32m+[m[32m  let h = w / safeAspect;[m
+[32m+[m
+[32m+[m[32m  // If filling the available width makes the image too tall,[m
+[32m+[m[32m  // use the maximum height instead.[m
+[32m+[m[32m  if (h > safeMaxHeight) {[m
+[32m+[m[32m    h = safeMaxHeight;[m
+[32m+[m[32m    w = h * safeAspect;[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  /**[m
+[32m+[m[32m   * Museum plaque texture.[m
+[32m+[m[32m   */[m
+   const plaqueTexture = useMemo(() => {[m
+     const canvas = document.createElement('canvas');[m
+[31m-    canvas.width = 640;[m
+[31m-    canvas.height = 190;[m
+[32m+[m
+[32m+[m[32m    canvas.width = 960;[m
+[32m+[m[32m    canvas.height = 285;[m
+[32m+[m
+     const ctx = canvas.getContext('2d');[m
+ [m
+     ctx.fillStyle = '#f2ede0';[m
+[31m-    ctx.fillRect(0, 0, 640, 190);[m
+[32m+[m[32m    ctx.fillRect(0, 0, 960, 285);[m
+[32m+[m
+     ctx.strokeStyle = 'rgba(42,37,29,0.18)';[m
+[31m-    ctx.lineWidth = 5;[m
+[31m-    ctx.strokeRect(10, 10, 620, 170);[m
+[32m+[m[32m    ctx.lineWidth = 7;[m
+[32m+[m[32m    ctx.strokeRect(15, 15, 930, 255);[m
+ [m
+[31m-    // Titles vary a lot in length; shrink to fit rather than overflow.[m
+     ctx.textAlign = 'center';[m
+[32m+[m
+[32m+[m[32m    /*[m
+[32m+[m[32m     * Title[m
+[32m+[m[32m     */[m
+     ctx.fillStyle = '#2a251d';[m
+[31m-    let titleSize = 40;[m
+[32m+[m
+[32m+[m[32m    let titleSize = 60;[m
+[32m+[m
+     do {[m
+       ctx.font = `500 ${titleSize}px Georgia, serif`;[m
+[31m-      titleSize -= 2;[m
+[31m-    } while (ctx.measureText(artwork.title).width > 572 && titleSize > 18);[m
+[31m-    ctx.fillText(artwork.title, 320, 67);[m
+[32m+[m[32m      titleSize -= 3;[m
+[32m+[m[32m    } while ([m
+[32m+[m[32m      ctx.measureText(artwork.title).width > 858 &&[m
+[32m+[m[32m      titleSize > 27[m
+[32m+[m[32m    );[m
+[32m+[m
+[32m+[m[32m    ctx.fillText([m
+[32m+[m[32m      artwork.title,[m
+[32m+[m[32m      480,[m
+[32m+[m[32m      100[m
+[32m+[m[32m    );[m
+[32m+[m
+[32m+[m[32m    /*[m
+[32m+[m[32m     * Artist[m
+[32m+[m[32m     */[m
+[32m+[m[32m    ctx.font =[m
+[32m+[m[32m      'italic 300 46px Georgia, serif';[m
+ [m
+[31m-    ctx.font = 'italic 300 31px Georgia, serif';[m
+     ctx.fillStyle = '#5c5445';[m
+[31m-    ctx.fillText(artwork.artist, 320, 116);[m
+ [m
+[31m-    ctx.font = '300 25px Arial, sans-serif';[m
+[32m+[m[32m    ctx.fillText([m
+[32m+[m[32m      artwork.artist,[m
+[32m+[m[32m      480,[m
+[32m+[m[32m      174[m
+[32m+[m[32m    );[m
+[32m+[m
+[32m+[m[32m    /*[m
+[32m+[m[32m     * Medium[m
+[32m+[m[32m     */[m
+[32m+[m[32m    ctx.font =[m
+[32m+[m[32m      '300 37px Arial, sans-serif';[m
+[32m+[m
+     ctx.fillStyle = '#8a8172';[m
+[31m-    ctx.fillText(artwork.medium, 320, 154);[m
+ 
